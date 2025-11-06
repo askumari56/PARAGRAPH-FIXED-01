@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AKELLA N V SYAM PRASAD </title>
+<link href="https://fonts.googleapis.com/css?family=Orbitron:700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Orbitron',sans-serif;background:radial-gradient(circle at 80% 20%,#291c6e 0%,#00167d 65%,#060620 100%);color:#e9fdf6;padding:18px;}
+.app{max-width:980px;margin:0 auto;}
+.header{text-align:center;margin-bottom:14px;}
+.h1{font-size:26px;margin:0;color:#fff;text-shadow:0 0 12px #53ffed,0 0 8px #ab29ff;}
+.h2{margin:6px 0 0;color:#bcd;font-size:14px;}
+.selection-card{background:rgba(20,24,52,0.96);border-radius:14px;padding:18px;box-shadow:0 8px 30px rgba(54,0,255,0.12);}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px;}
+.p-item{background:linear-gradient(90deg,rgba(15,18,45,0.55),rgba(24,20,40,0.65));border-radius:10px;padding:12px;display:flex;align-items:center;gap:10px;cursor:pointer;border:1px solid rgba(45,235,176,0.1);}
+.p-item.checked{box-shadow:0 6px 20px rgba(45,235,176,0.2);}
+.p-checkbox{width:18px;height:18px;border-radius:6px;border:2px solid #2debb0;display:flex;align-items:center;justify-content:center;}
+.p-label{font-size:15px;color:#dfffe9;}
+.btn{background:linear-gradient(90deg,#2debb0,#00a3ff);border:none;color:#021;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;box-shadow:0 8px 20px rgba(0,160,255,0.12);}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.1);color:#bcd;}
+.small{font-size:13px;padding:8px 10px;}
+.quiz-area{margin-top:18px;display:none;}
+
+/* NEW: layout for sticky paragraph + scrollable questions */
+.quiz-frame{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  /* ensure it can use available height */
+  min-height:calc(60vh);
+}
+
+/* paragraph holder becomes sticky so it remains visible while questions scroll */
+.paragraph-block{
+  background:rgba(10,12,28,0.95);
+  border-radius:14px;
+  padding:18px;
+  margin-bottom:0;
+  /* make paragraph visually above questions */
+  z-index:2;
+  position:sticky;
+  top:18px; /* distance from top of viewport (adjust if header height changes) */
+  box-shadow:0 8px 28px rgba(0,0,0,0.35);
+}
+
+/* paragraph text */
+.paragraph-text{color:#2debb0;font-size:1.06rem;margin:0 0 12px;line-height:1.6;}
+
+/* questions container is scrollable and constrained to viewport height so only it scrolls */
+.questions-scroll{
+  background:linear-gradient(120deg,#181637 85%,#352879 100%);
+  border-radius:12px;
+  padding:12px;
+  max-height: calc(70vh - 72px); /* keeps it inside viewport - tweak if necessary */
+  overflow:auto;
+  border-left:6px solid #2debb0;
+}
+
+/* refinements for each question card inside scrollable area */
+.card-question{background:transparent;padding:12px;margin:10px 0;border-radius:10px;}
+.q-txt{color:#fff;font-size:1rem;margin-bottom:8px;}
+.option-btn{display:block;text-align:left;width:100%;padding:10px 12px;border-radius:10px;margin:5px 0;border:2px solid rgba(180,100,255,0.1);background:linear-gradient(90deg,#11095c,#2d3cff);color:#fff;font-weight:700;cursor:pointer;}
+.option-btn.correct{background:linear-gradient(90deg,#fff700,#ffcc00);color:#222;}
+.option-btn.wrong{background:linear-gradient(90deg,#ff3b30,#c50000);}
+.option-btn:disabled{opacity:0.8;}
+.footer-controls{display:flex;justify-content:space-between;align-items:center;margin-top:14px;}
+.next-btn{background:linear-gradient(90deg,#2debb0,#00a3ff);border:none;color:#042;padding:12px 16px;border-radius:10px;font-weight:800;cursor:pointer;}
+.next-btn:disabled{opacity:0.5;}
+#result{display:none;margin-top:18px;padding:16px;border-radius:12px;background:rgba(10,12,28,0.9);text-align:center;color:#fff;}
+
+/* small responsive tweak */
+@media (max-width:520px){
+  .paragraph-block{position:sticky;top:12px;padding:12px;}
+  .questions-scroll{max-height:calc(65vh - 64px);}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="h1">AKELLA N V SYAM PRASAD </div>
+    <div class="h2">स्थायी चयन के साथ — सभी 10 पैराग्राफ, 8 प्रश्न प्रत्येक</div>
+  </div>
+  <div id="selectionCard" class="selection-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <span>कृपया पैराग्राफ चुनें</span>
+      <div>
+        <button id="selectAll" class="btn small ghost">Select All</button>
+        <button id="clearAll" class="btn small ghost">Clear</button>
+        <button id="startBtn" class="btn small">Start Quiz</button>
+      </div>
+    </div>
+    <div class="grid" id="paragraphList"></div>
+  </div>
+  <div id="quizArea" class="quiz-area"></div>
+  <div id="footerControls" class="footer-controls" style="display:none">
+    <div id="progressText"></div>
+    <button id="nextBtn" class="next-btn" disabled>Next ➡️</button>
+  </div>
+  <div id="result"></div>
+</div>
+
+<script>
+const STORAGE_KEY='bb_select_10x8_full_fixed_v1';
+let selected=[],data=[];
+
+/* safe load selections */
+function safeInit(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw){ selected = data.map((_,i)=>i); localStorage.setItem(STORAGE_KEY, JSON.stringify(selected)); return; }
+    const parsed = JSON.parse(raw);
+    if(Array.isArray(parsed)) selected = parsed;
+    else { selected = data.map((_,i)=>i); localStorage.setItem(STORAGE_KEY, JSON.stringify(selected)); }
+  } catch(e){
+    selected = data.map((_,i)=>i);
+    try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+  }
+}
+function saveSel(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(selected)); }catch(e){} }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function el(id){ return document.getElementById(id); }
+
+/* FULL DATA: 10 paragraphs, each with 8 questions (from your content) */
+data = [
+  {
+    "short":"मेरा विद्यालय",
+    "paragraph":"मेरा विद्यालय मेरे घर के पास है। यह बहुत बड़ा और सुंदर है। यहाँ हरे-भरे पेड़ लगे हैं। हमारे विद्यालय में एक बड़ा मैदान है जहाँ हम खेलते हैं। हर सुबह प्रार्थना होती है। शिक्षक हमें बहुत प्यार से पढ़ाते हैं। विद्यालय में पुस्तकालय और प्रयोगशाला दोनों हैं। विद्यालय की दीवारों पर रंगीन चित्र बने हैं। हर सप्ताह सांस्कृतिक कार्यक्रम होते हैं। मुझे अपना विद्यालय बहुत प्रिय है।",
+    "questions":[
+      {"question":"मेरा विद्यालय कहाँ स्थित है?","options":["मेरे घर के पास","दूसरे शहर में","समुद्र के किनारे","पहाड़ पर"],"answer":"मेरे घर के पास"},
+      {"question":"विद्यालय कैसा है?","options":["बहुत बड़ा और सुंदर","छोटा और गंदा","बेकार और पुराना","सिर्फ इमारत"],"answer":"बहुत बड़ा और सुंदर"},
+      {"question":"विद्यालय के चारों तरफ क्या है?","options":["हरे-भरे पेड़","रेत","पानी","इमारतें"],"answer":"हरे-भरे पेड़"},
+      {"question":"विद्यालय में कहाँ खेलते हैं?","options":["बड़ा मैदान","छत","कक्षा","रसोई"],"answer":"बड़ा मैदान"},
+      {"question":"प्रत्येक सुबह क्या होता है?","options":["प्रार्थना","टीचर की छुट्टी","पेट्रोल भरना","खेल नहीं"],"answer":"प्रार्थना"},
+      {"question":"शिक्षक हमें कैसे पढ़ाते हैं?","options":["बहुत प्यार से","कठोरता से","अनदेखा करके","कठिन शब्दों से"],"answer":"बहुत प्यार से"},
+      {"question":"विद्यालय में कौन-कौन सी सुविधाएँ हैं?","options":["पुस्तकालय और प्रयोगशाला","केवल खेल मैदान","केवल कैंटीन","कोई सुविधा नहीं"],"answer":"पुस्तकालय और प्रयोगशाला"},
+      {"question":"विद्यालय की दीवारों पर क्या है?","options":["रंगीन चित्र","सफ़ेद पेंट","बिल्लियाँ","खाली दीवार"],"answer":"रंगीन चित्र"}
+    ]
+  },
+  {
+    "short":"पेड़ हमारे मित्र",
+    "paragraph":"पेड़ हमारे जीवन का आधार हैं। वे हमें फल, फूल और छाया देते हैं। पेड़ों से हमें लकड़ी और औषधियाँ भी मिलती हैं। वे वातावरण को स्वच्छ रखते हैं। पेड़ वर्षा लाने में मदद करते हैं। पक्षी पेड़ों पर अपना घर बनाते हैं। यदि पेड़ न हों, तो जीवन कठिन हो जाएगा। हमें अधिक से अधिक पेड़ लगाने चाहिए। पेड़ धरती की सुंदरता बढ़ाते हैं। आओ, पेड़ों की रक्षा करें।",
+    "questions":[
+      {"question":"पेड़ हमें क्या प्रदान करते हैं?","options":["फल, फूल और छाया","केवल पत्थर","धूल और रेत","कुछ नहीं"],"answer":"फल, फूल और छाया"},
+      {"question":"पेड़ों से कौन सा संसाधन मिलता है?","options":["लकड़ी और औषधियाँ","केवल पानी","गैस","तेल"],"answer":"लकड़ी और औषधियाँ"},
+      {"question":"पेड़ वातावरण को कैसे रखते हैं?","options":["स्वच्छ","गंदा","सूखा","उल्टा"],"answer":"स्वच्छ"},
+      {"question":"पेड़ किस काम में सहायक होते हैं?","options":["वर्षा लाने में","अग्नि फैलाने में","बिजली बनाने में","सड़क बनाना"],"answer":"वर्षा लाने में"},
+      {"question":"पक्षी कहाँ अपना घर बनाते हैं?","options":["पेड़ों पर","सड़क पर","पानी में","कक्षा में"],"answer":"पेड़ों पर"},
+      {"question":"यदि पेड़ न हों तो क्या होगा?","options":["जीवन कठिन हो जाएगा","सब बेहतर होगा","कुछ भी नहीं बदलेगा","खुशी बढ़ेगी"],"answer":"जीवन कठिन हो जाएगा"},
+      {"question":"हमें क्या करना चाहिए?","options":["अधिक से अधिक पेड़ लगाना चाहिए","पेड़ काटने चाहिए","पेड़ों को जलाना चाहिए","पेड़ों को नापसंद करना चाहिए"],"answer":"अधिक से अधिक पेड़ लगाना चाहिए"},
+      {"question":"पेड़ धरती की क्या बढ़ाते हैं?","options":["सुंदरता","दूरी","ध्वनि","अराजकता"],"answer":"सुंदरता"}
+    ]
+  },
+  {
+    "short":"मेरा परिवार",
+    "paragraph":"मेरा परिवार बहुत प्यारा है। हम पाँच सदस्य हैं — पिताजी, माताजी, बहन, भाई और मैं। सब एक-दूसरे का सम्मान करते हैं। हम साथ बैठकर भोजन करते हैं। सप्ताहांत पर हम पिकनिक जाते हैं। माँ स्वादिष्ट भोजन बनाती हैं। पिता हमें नई बातें सिखाते हैं। हम आपस में झगड़ते भी हैं पर जल्दी मान भी जाते हैं। परिवार प्रेम और सहयोग का प्रतीक है। मुझे अपने परिवार पर गर्व है।",
+    "questions":[
+      {"question":"हमारे परिवार में कितने सदस्य हैं?","options":["पाँच","दो","तीन","सात"],"answer":"पाँच"},
+      {"question":"हम किसके साथ भोजन करते हैं?","options":["परिवार के साथ","अकेले","सड़क पर","स्कूल में"],"answer":"परिवार के साथ"},
+      {"question":"सप्ताहांत पर परिवार क्या करता है?","options":["पिकनिक जाता है","खाना नहीं बनाता","काम पर जाता है","सोता रहता है"],"answer":"पिकनिक जाता है"},
+      {"question":"माँ क्या बनाती हैं?","options":["स्वादिष्ट भोजन","खिलौने","कपड़े","किताबें"],"answer":"स्वादिष्ट भोजन"},
+      {"question":"पिता हमें क्या सिखाते हैं?","options":["नई बातें","खाना बनाना","नाचना","सोना"],"answer":"नई बातें"},
+      {"question":"हम आपस में क्या करते हैं पर फिर क्या करते हैं?","options":["झगड़ते और जल्दी मन जाते हैं","कभी बात नहीं करते","हमेशा दूर रहते हैं","कभी मिलते नहीं"],"answer":"झगड़ते और जल्दी मन जाते हैं"},
+      {"question":"परिवार किसका प्रतीक है?","options":["प्रेम और सहयोग","स्वार्थ","असहयोग","निराशा"],"answer":"प्रेम और सहयोग"},
+      {"question":"लेखक अपने परिवार के बारे में कैसा महसूस करता है?","options":["गर्व","शर्मीला","निराश","रूठा"],"answer":"गर्व"}
+    ]
+  },
+  {
+    "short":"मेरा गाँव",
+    "paragraph":"मेरा गाँव बहुत शांत और सुंदर है। यह खेतों और पेड़ों से घिरा है। गाँव के लोग सादे और मेहनती हैं। सभी एक-दूसरे की मदद करते हैं। यहाँ सुबह पक्षियों का मधुर संगीत सुनाई देता है। हमारे गाँव में एक तालाब है। गाँव की मिट्टी की खुशबू अद्भुत है। त्योहार पर सब मिलजुलकर उत्सव मनाते हैं। ग्राम्य जीवन सादगी से भरा होता है। मुझे अपने गाँव से बहुत प्रेम है।",
+    "questions":[
+      {"question":"गाँव कैसा है?","options":["शांत और सुंदर","शोरगरम","भीड़-भाड़","उद्योगिक"],"answer":"शांत और सुंदर"},
+      {"question":"गाँव किन चीज़ों से घिरा है?","options":["खेतों और पेड़ों","सड़क और बिल्डिंग","समुंदर","पहाड़"],"answer":"खेतों और पेड़ों"},
+      {"question":"गाँव के लोग कैसे हैं?","options":["सादे और मेहनती","आलसी","अलौकिक","बदतर"],"answer":"सादे और मेहनती"},
+      {"question":"गाँव में क्या सुनाई देता है सुबह में?","options":["पक्षियों का मधुर संगीत","शोर","ट्रेन की आवाज","हवेली की घंटी"],"answer":"पक्षियों का मधुर संगीत"},
+      {"question":"गाँव में क्या है?","options":["एक तालाब","मेट्रो स्टेशन","हवाई अड्डा","मॉल"],"answer":"एक तालाब"},
+      {"question":"गाँव की मिट्टी की खुशबू कैसी है?","options":["अद्भुत","बुरी","खराब","असह्य"],"answer":"अद्भुत"},
+      {"question":"त्योहार पर लोग क्या करते हैं?","options":["मिलजुलकर उत्सव मनाते हैं","अलग रहते हैं","युद्ध करते हैं","काम बंद नहीं करते"],"answer":"मिलजुलकर उत्सव मनाते हैं"},
+      {"question":"लेखक गाँव के प्रति कैसा भाव रखता है?","options":["प्रेम","घृणा","निराशा","बेपरवाही"],"answer":"प्रेम"}
+    ]
+  },
+  {
+    "short":"दीपावली",
+    "paragraph":"दीपावली प्रकाश का पर्व है। यह अंधकार पर प्रकाश की विजय का प्रतीक है। इस दिन घरों में दीप जलाए जाते हैं। लोग एक-दूसरे को मिठाइयाँ बाँटते हैं। बच्चे नए कपड़े पहनते हैं। घर की सफाई और सजावट की जाती है। हम लक्ष्मी जी की पूजा करते हैं। सभी के चेहरे पर खुशी झलकती है। आसमान में पटाखों की रोशनी छा जाती है। दीपावली सच में खुशियों का त्योहार है।",
+    "questions":[
+      {"question":"दीपावली किस प्रकार का पर्व है?","options":["प्रकाश का पर्व","खेल का पर्व","किसी का जन्मदिन","खरीदारी का दिन"],"answer":"प्रकाश का पर्व"},
+      {"question":"दीपावली क्या दर्शाता है?","options":["अंधकार पर प्रकाश की विजय","बारिश का आगमन","वर्षा का अंत","खेतों की कटाई"],"answer":"अंधकार पर प्रकाश की विजय"},
+      {"question":"दीपावली पर लोग क्या करते हैं?","options":["दीप जलाते हैं","किताबें पढ़ते हैं","फसल लगाते हैं","पानी भरते हैं"],"answer":"दीप जलाते हैं"},
+      {"question":"लोग एक-दूसरे को क्या बाँटते हैं?","options":["मिठाइयाँ","पत्थर","कीचड़","कागज़"],"answer":"मिठाइयाँ"},
+      {"question":"बच्चे दीपावली पर क्या पहनते हैं?","options":["नए कपड़े","पुराने कपड़े","नंगे","रसायन"],"answer":"नए कपड़े"},
+      {"question":"घर पर क्या किया जाता है?","options":["सफाई और सजावट","कहीं जाना नहीं","खिड़कियाँ बंद करना","कचरा फैलाना"],"answer":"सफाई और सजावट"},
+      {"question":"किसकी पूजा की जाती है?","options":["लक्ष्मी जी","किसी राजा की","समुद्र की","पेड़ की"],"answer":"लक्ष्मी जी"},
+      {"question":"दीपावली लोगों के चेहरों पर क्या लाती है?","options":["खुशी","दुख","भय","उदासीनता"],"answer":"खुशी"}
+    ]
+  },
+  {
+    "short":"स्वच्छता",
+    "paragraph":"स्वच्छता स्वस्थ जीवन की कुंजी है। गंदगी से बीमारियाँ फैलती हैं। हमें अपना घर व आस-पास साफ रखना चाहिए। कचरा डस्टबिन में डालना चाहिए। हाथ धोना एक अच्छी आदत है। साफ-सुथरा व्यक्ति सबको अच्छा लगता है। स्वच्छता से मन भी प्रसन्न रहता है। हमेशा पर्यावरण को स्वच्छ रखने का संकल्प लेना चाहिए। गाँवों और शहरों में सफाई अभियान चलाए जाते हैं। स्वच्छ भारत ही सशक्त भारत बनेगा।",
+    "questions":[
+      {"question":"स्वच्छता किसकी कुंजी है?","options":["स्वस्थ जीवन की","अमीर बनने की","कठिन काम की","भोजन की"],"answer":"स्वस्थ जीवन की"},
+      {"question":"गंदगी से क्या फैलता है?","options":["बीमारियाँ","खुशी","प्यार","विकास"],"answer":"बीमारियाँ"},
+      {"question":"कचरा कहाँ डालना चाहिए?","options":["डस्टबिन में","सड़क पर","नदी में","घर की मेज पर"],"answer":"डस्टबिन में"},
+      {"question":"कौन सी आदत अच्छी है?","options":["हाथ धोना","बाहर खाना फेंकना","कचरा जलाना","साफ नहीं रखना"],"answer":"हाथ धोना"},
+      {"question":"स्वच्छता से मन कैसा रहता है?","options":["प्रसन्न","दुखी","उदास","तनावग्रस्त"],"answer":"प्रसन्न"},
+      {"question":"कहाँ सफाई अभियान होते हैं?","options":["गाँवों और शहरों में","केवल गांवों में","केवल जंगल में","केवल स्कूल में"],"answer":"गाँवों और शहरों में"},
+      {"question":"स्वच्छ भारत किसका कौन सा रूप है?","options":["सशक्त भारत","कमज़ोर भारत","गरीब भारत","असुरक्षित भारत"],"answer":"सशक्त भारत"},
+      {"question":"हमें पर्यावरण को क्या रखना चाहिए?","options":["स्वच्छ","गंदा","अव्यवस्थित","खाली"],"answer":"स्वच्छ"}
+    ]
+  },
+  {
+    "short":"समय का महत्व",
+    "paragraph":"समय बहुत मूल्यवान है। एक बार गया हुआ समय वापस नहीं आता। जो समय का सदुपयोग करता है, वह सफल होता है। समय की बर्बादी जीवन की बर्बादी है। हमें हर काम समय पर करना चाहिए। सुबह जल्दी उठना अच्छी आदत है। समय का पाबंद व्यक्ति सबका प्रिय होता है। छात्रों को पढ़ाई का समय तय करना चाहिए। समय प्रबंधन सफलता की कुंजी है। इसलिए समय को व्यर्थ न जाने दें।",
+    "questions":[
+      {"question":"समय कैसा है?","options":["बहुत मूल्यवान","फालतू","अविकसित","सस्ता"],"answer":"बहुत मूल्यवान"},
+      {"question":"गया हुआ समय क्या लौटता है?","options":["नहीं","हाँ","कभी-कभी","कभी नहीं"],"answer":"नहीं"},
+      {"question":"कौन सफल होता है?","options":["जो समय का सदुपयोग करता है","जो समय बर्बाद करता है","जो सोता रहता है","जो आलसी है"],"answer":"जो समय का सदुपयोग करता है"},
+      {"question":"समय की बर्बादी क्या है?","options":["जीवन की बर्बादी","खुशियों की वृद्धि","समृद्धि","सफलता"],"answer":"जीवन की बर्बादी"},
+      {"question":"सुबह जल्दी उठना कैसी आदत है?","options":["अच्छी","बुरी","अनावश्यक","हानिकारक"],"answer":"अच्छी"},
+      {"question":"समय का पाबंद व्यक्ति किसका होता है?","options":["सबका प्रिय","किसी का नहीं","दुश्मन","अनजान"],"answer":"सबका प्रिय"},
+      {"question":"छात्रों को क्या करना चाहिए?","options":["पढ़ाई का समय तय करना","खेलकूद नहीं करना","हर दिन सोना","समय को नजरअंदाज करना"],"answer":"पढ़ाई का समय तय करना"},
+      {"question":"समय प्रबंधन क्या है?","options":["सफलता की कुंजी","भोजन का तरीका","खाना पकाना","नाचना"],"answer":"सफलता की कुंजी"}
+    ]
+  },
+  {
+    "short":"पानी का महत्व",
+    "paragraph":"पानी जीवन के लिए अनमोल है। बिना पानी जीवन असंभव है। हमें पानी की एक-एक बूँद की कद्र करनी चाहिए। कई जगहों पर पानी की कमी है। पानी बचाना हमारा कर्तव्य है। लीकेज वाले नल बंद करने चाहिए। बरसात का पानी संग्रह करना लाभदायक है। बिना पानी पौधे, जानवर और इंसान जीवित नहीं रह सकते। यदि पानी खत्म हुआ तो क्या होगा, सोचिए! इसलिए “जल ही जीवन है” — यह सच है।",
+    "questions":[
+      {"question":"पानी जीवन के लिए कैसा है?","options":["अनमोल","अनावश्यक","खराब","अमूर्त"],"answer":"अनमोल"},
+      {"question":"बिना पानी क्या है?","options":["जीवन असंभव","खुशी ज़्यादा","खाद्य वृद्धि","मौसम बेहतर"],"answer":"जीवन असंभव"},
+      {"question":"हमें पानी की क्या करनी चाहिए?","options":["एक-एक बूँद की कद्र","पानी बर्बाद करना","नदियाँ बंद करना","नल खोलकर रखना"],"answer":"एक-एक बूँद की कद्र"},
+      {"question":"कई जगहों पर क्या कमी है?","options":["पानी","सोना","हवा","बिजली"],"answer":"पानी"},
+      {"question":"पानी बचाना किसका कर्तव्य है?","options":["हमारा","किसी और का नहीं","केवल सरकार का","केवल बच्चे का"],"answer":"हमारा"},
+      {"question":"लीकेज वाले नल क्या करना चाहिए?","options":["बंद करना चाहिए","खुला रखना चाहिए","तोड़ देना चाहिए","हटाना चाहिए"],"answer":"बंद करना चाहिए"},
+      {"question":"बरसात का पानी क्या करना लाभदायक है?","options":["संग्रह करना","बेचना","गंदा करना","नष्ट करना"],"answer":"संग्रह करना"},
+      {"question":"जल का क्या मत है?","options":["जल ही जीवन है","जल खराब है","जल अनावश्यक है","जल उपेक्षित है"],"answer":"जल ही जीवन है"}
+    ]
+  },
+  {
+    "short":"व्यायाम",
+    "paragraph":"स्वस्थ रहने के लिए व्यायाम आवश्यक है। प्रतिदिन व्यायाम करने से शरीर मजबूत बनता है। यह बीमारियों से बचाता है। व्यायाम से मन भी प्रसन्न रहता है। सुबह की सैर करना बहुत अच्छा होता है। बच्चों को खेलकूद में भाग लेना चाहिए। लंबे समय तक बैठे रहना स्वास्थ्य के लिए हानिकारक है। योग हमारे शरीर और मन दोनों को संतुलित रखता है। व्यायाम हमें मेहनती और चुस्त बनाता है।",
+    "questions":[
+      {"question":"स्वस्थ रहने के लिए क्या आवश्यक है?","options":["व्यायाम","टीवी","खाना","सोना"],"answer":"व्यायाम"},
+      {"question":"प्रतिदिन व्यायाम करने से क्या होता है?","options":["शरीर मजबूत बनता है","कमज़ोरी बढ़ती है","आलस्य बढ़ता है","बीमारियाँ अधिक होती हैं"],"answer":"शरीर मजबूत बनता है"},
+      {"question":"व्यायाम किससे बचाता है?","options":["बीमारियों","खुशी","प्रेम","कमी"],"answer":"बीमारियों"},
+      {"question":"व्यायाम का मन पर क्या प्रभाव है?","options":["मन प्रसन्न रहता है","मन उदास रहता है","मन क्रोधित रहता है","मन अनजान रहता है"],"answer":"मन प्रसन्न रहता है"},
+      {"question":"सुबह क्या करना अच्छा होता है?","options":["सैर करना","टीवी देखना","खाना बनाना","सोना"],"answer":"सैर करना"},
+      {"question":"बच्चों को क्या में भाग लेना चाहिए?","options":["खेलकूद","सिर्फ पढ़ाई","किसी में नहीं","हॉबी"],"answer":"खेलकूद"},
+      {"question":"लंबे समय तक बैठे रहने से क्या होता है?","options":["हत्या","स्वास्थ्य के लिए हानिकारक","कुछ नहीं","सुख"],"answer":"स्वास्थ्य के लिए हानिकारक"},
+      {"question":"योग क्या रखता है?","options":["शरीर और मन दोनों को संतुलित","केवल शरीर को कमजोर","केवल मन को उदास","कोई फर्क नहीं"],"answer":"शरीर और मन दोनों को संतुलित"}
+    ]
+  },
+  {
+    "short":"पर्यावरण रक्षा",
+    "paragraph":"पर्यावरण हमारे जीवन का आधार है। इसमें वायु, जल, मृदा, पेड़ और जीव-जंतु शामिल हैं। हमारे गलत कार्यों से पर्यावरण प्रदूषित हो रहा है। प्रदूषण हमारे स्वास्थ्य के लिए हानिकारक है। हमें पेड़ लगाकर पर्यावरण संतुलित रखना चाहिए। प्लास्टिक का उपयोग कम करना चाहिए। प्राकृतिक संसाधनों का दुरुपयोग नहीं करना चाहिए। स्वच्छ हवा और पानी हमारी आवश्यकता हैं। आओ, धरती को फिर से हरा-भरा बनाएं।",
+    "questions":[
+      {"question":"पर्यावरण हमारे जीवन का क्या है?","options":["आधार","खतरा","मज़ेदार","अनावश्यक"],"answer":"आधार"},
+      {"question":"पर्यावरण में क्या-क्या शामिल हैं?","options":["वायु, जल, मृदा, पेड़ और जीव-जंतु","केवल इमारतें","सिर्फ सड़के","केवल वाहन"],"answer":"वायु, जल, मृदा, पेड़ और जीव-जंतु"},
+      {"question":"पर्यावरण प्रदूषित कैसे हो रहा है?","options":["हमारे गलत कार्यों से","बस अच्छे कामों से","स्वाभाविक रूप से नहीं","सिर्फ बारिश से"],"answer":"हमारे गलत कार्यों से"},
+      {"question":"प्रदूषण किसके लिए हानिकारक है?","options":["हमारे स्वास्थ्य के लिए","सिर्फ पेड़ के लिए नहीं","केवल पानी के लिए नहीं","कोई नहीं"],"answer":"हमारे स्वास्थ्य के लिए"},
+      {"question":"हमें क्या करना चाहिए पर्यावरण के लिए?","options":["पेड़ लगाकर संतुलित रखना","कुछ नहीं करना","सब कुछ नष्ट करना","वायु को कम करना"],"answer":"पेड़ लगाकर संतुलित रखना"},
+      {"question":"किसे कम करना चाहिए?","options":["प्लास्टिक का उपयोग","पेड़ों की संख्या","पानी की मात्रा","हवा"],"answer":"प्लास्टिक का उपयोग"},
+      {"question":"किसका दुरुपयोग नहीं करना चाहिए?","options":["प्राकृतिक संसाधनों","खाद्य सामग्री","किताबें","खेल"],"answer":"प्राकृतिक संसाधनों"},
+      {"question":"हमें क्या चाहिए स्वच्छता के रूप में?","options":["स्वच्छ हवा और पानी","केवल बिजली","केवल खाना","केवल कपड़े"],"answer":"स्वच्छ हवा और पानी"}
+    ]
+  }
+];
+
+/* Initialize selection safely after data defined */
+safeInit();
+
+/* UI render */
+const paragraphList = el('paragraphList');
+function renderSelectionList(){
+  paragraphList.innerHTML='';
+  data.forEach((p,idx)=>{
+    const div = document.createElement('div');
+    div.className = 'p-item' + (selected.includes(idx) ? ' checked' : '');
+    div.innerHTML = `<div class="p-checkbox">${selected.includes(idx)?'✔':''}</div><div class="p-label">${p.short}</div>`;
+    div.addEventListener('click', () => {
+      if(selected.includes(idx)) selected = selected.filter(x=>x!==idx);
+      else selected.push(idx);
+      saveSel(); renderSelectionList();
+    });
+    paragraphList.appendChild(div);
+  });
+}
+
+/* controls */
+el('selectAll').addEventListener('click', () => { selected = data.map((_,i)=>i); saveSel(); renderSelectionList(); });
+el('clearAll').addEventListener('click', () => { selected = []; saveSel(); renderSelectionList(); });
+el('startBtn').addEventListener('click', () => { if(selected.length===0){ alert('कृपया कम से कम एक पैराग्राफ चुनें।'); return; } startQuiz(); });
+
+/* quiz state */
+let active=[], shuffled=[], idx=0, score=0, totalQ=0;
+
+/* start quiz */
+function startQuiz(){
+  try{
+    active = selected.map(i=>JSON.parse(JSON.stringify(data[i])));
+  } catch(e){
+    // fallback: all
+    active = data.map(d=>JSON.parse(JSON.stringify(d)));
+  }
+  shuffled = shuffle(active);
+  idx=0; score=0; totalQ=0; shuffled.forEach(p=> totalQ += p.questions.length);
+  el('selectionCard').style.display='none';
+  el('quizArea').style.display='block';
+  el('footerControls').style.display='flex';
+  el('result').style.display='none';
+  renderParagraph(idx);
+}
+
+/* render paragraph with sticky paragraph + scrollable questions */
+function renderParagraph(i){
+  const block = shuffled[i];
+  const qa = el('quizArea'); qa.innerHTML = '';
+
+  // main frame
+  const frame = document.createElement('div');
+  frame.className = 'quiz-frame';
+
+  // paragraph block (sticky)
+  const pdiv = document.createElement('div'); pdiv.className='paragraph-block';
+  pdiv.innerHTML = `<div class="paragraph-text">${block.paragraph}</div>`;
+  frame.appendChild(pdiv);
+
+  // questions scrollable container
+  const qscroll = document.createElement('div'); qscroll.className='questions-scroll';
+  // shuffle questions
+  const qs = shuffle(block.questions.map(q=>JSON.parse(JSON.stringify(q))));
+  qs.forEach((q, qi) => {
+    q.options = shuffle(q.options.slice());
+    const qdiv = document.createElement('div'); qdiv.className='card-question';
+    qdiv.innerHTML = `<div class="q-txt">Q${qi+1}. ${q.question}</div>`;
+    q.options.forEach(opt => {
+      const b = document.createElement('button'); b.className='option-btn'; b.textContent = opt;
+      b.addEventListener('click', () => {
+        if(b.disabled) return;
+        const siblings = qdiv.querySelectorAll('button'); siblings.forEach(s=>s.disabled=true);
+        if(opt === q.answer){ b.classList.add('correct'); score++; } else { b.classList.add('wrong'); siblings.forEach(s=>{ if(s.textContent===q.answer) s.classList.add('correct'); }); }
+        qdiv.dataset.answered = '1';
+        // check if all questions in this qscroll are answered
+        const allDone = [...qscroll.querySelectorAll('.card-question')].every(el => el.dataset.answered === '1');
+        if(allDone) el('nextBtn').disabled = false;
+      });
+      qdiv.appendChild(b);
+    });
+    qscroll.appendChild(qdiv);
+  });
+
+  frame.appendChild(qscroll);
+  qa.appendChild(frame);
+
+  el('progressText').textContent = `Paragraph ${i+1} of ${shuffled.length}`;
+  el('nextBtn').disabled = true;
+
+  // ensure scroll position of questions at top when rendering new paragraph
+  qscroll.scrollTop = 0;
+}
+
+/* next handler */
+el('nextBtn').addEventListener('click', () => {
+  idx++;
+  if(idx >= shuffled.length) showResult();
+  else renderParagraph(idx);
+});
+
+/* back to selection */
+function backToSelection(){
+  el('selectionCard').style.display='block';
+  el('quizArea').style.display='none';
+  el('footerControls').style.display='none';
+  el('result').style.display='none';
+  renderSelectionList();
+}
+window.backToSelection = backToSelection;
+
+/* show result */
+function showResult(){
+  el('quizArea').style.display='none';
+  el('footerControls').style.display='none';
+  const res = el('result'); res.style.display='block';
+  const perc = totalQ>0 ? (score/totalQ*100).toFixed(1) : 0;
+  res.innerHTML = `<div style="padding:18px;border-radius:10px;background:linear-gradient(90deg, rgba(10,12,28,0.95), rgba(20,22,40,0.95));">
+    <h2 style="margin:0 0 8px;color:#fff">आपका परिणाम</h2>
+    <div style="margin-bottom:8px;color:#bfeee0">${perc>=90?'🌟 शानदार!':perc>=70?'👍 बहुत अच्छा!':perc>=50?'👌 अच्छा!':'💪 कोशिश जारी रखें!'}</div>
+    <div style="font-weight:800;font-size:18px;margin-bottom:6px">${score} / ${totalQ}</div>
+    <div style="color:#bfeee0">प्रतिशत: ${perc}%</div>
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:center">
+      <button class="btn" id="retryBtn">🔁 पुनः प्रयास करें</button>
+      <button class="btn ghost" id="backSelectBtn">↩︎ वापस चयन पर जाएँ</button>
+    </div>
+  </div>`;
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    shuffled = shuffle(selected.map(i=>JSON.parse(JSON.stringify(data[i]))));
+    idx=0; score=0; totalQ=0; shuffled.forEach(p=> totalQ += p.questions.length);
+    el('quizArea').style.display='block'; el('footerControls').style.display='flex'; el('result').style.display='none';
+    renderParagraph(0);
+  });
+  document.getElementById('backSelectBtn').addEventListener('click', backToSelection);
+}
+
+/* initial render */
+renderSelectionList();
+</script>
+</body>
+</html>
